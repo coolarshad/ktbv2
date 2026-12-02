@@ -1182,7 +1182,17 @@ class TradeReportSerializer(serializers.ModelSerializer):
         ret['presp'] = self.get_presp_details(instance)
         ret['pp'] = self.get_prepay_details(instance)
         ret['sp'] = self.get_sp_details(instance)
+        ret['pl'] = self.get_pl_details(instance)
         return ret
+
+    def get_pl_details(self, obj):
+        # P&L records where this trade is the sales or the purchase side
+        from django.db.models import Q
+        from .pl_calc import pl_summary
+        pls = PL.objects.filter(
+            Q(sales_trn__trn=obj) | Q(purchase_trn__trn=obj)
+        ).select_related('sales_trn__trn', 'purchase_trn__trn').distinct()
+        return [pl_summary(pl) for pl in pls]
 
 
 class InventoryDetailProductSerializer(serializers.ModelSerializer):

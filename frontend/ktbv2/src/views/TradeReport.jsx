@@ -796,6 +796,40 @@ const TradeReport = () => {
                                                     </tbody>
                                                 </table>
 
+                                                <h3 className="font-bold mb-2">PF Charges</h3>
+                                                <table className="min-w-full bg-white border border-gray-200 shadow-md rounded-lg mb-4">
+                                                    <thead className="bg-gray-100">
+                                                        <tr>
+                                                            <th className="px-4 py-2 border-b text-left">Name</th>
+                                                            <th className="px-4 py-2 border-b text-left">Charge</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        {pnf.pf_charges?.length > 0 ? (
+                                                            <>
+                                                                {pnf.pf_charges.map((charge, chargeIndex) => (
+                                                                    <tr key={chargeIndex}>
+                                                                        <td className="px-4 py-2 border-b">{charge.name || 'N/A'}</td>
+                                                                        <td className="px-4 py-2 border-b">{format2Dec(charge.charge)}</td>
+                                                                    </tr>
+                                                                ))}
+                                                                <tr className="font-semibold">
+                                                                    <td className="px-4 py-2 border-b">Total</td>
+                                                                    <td className="px-4 py-2 border-b">
+                                                                        {format2Dec(pnf.pf_charges.reduce((acc, c) => acc + (parseFloat(c.charge) || 0), 0))}
+                                                                    </td>
+                                                                </tr>
+                                                            </>
+                                                        ) : (
+                                                            <tr>
+                                                                <td className="px-4 py-2 border-b text-center" colSpan={2}>
+                                                                    No PF charges available.
+                                                                </td>
+                                                            </tr>
+                                                        )}
+                                                    </tbody>
+                                                </table>
+
                                                 <div className='p-2'>
                                                     <p className='my-2 underline'>Documents List</p>
                                                     {pnf.pf_ttcopy?.length > 0 ? (
@@ -824,6 +858,74 @@ const TradeReport = () => {
                             ))
                         ) : (
                             <p>No S&P data available.</p>
+                        )}
+
+                        <p>P&L</p>
+                        {reportData?.pl?.length > 0 ? (
+                            reportData.pl.map((pl, plIndex) => {
+                                // Sales side counts only commission, other charges and PF charges (same as the P&L screen)
+                                const rows = [
+                                    { label: 'TRN', key: 'trn', text: true },
+                                    { label: 'Invoice Number', key: 'invoice_number', text: true },
+                                    { label: 'Invoice Amount', key: 'invoice_amount' },
+                                    { label: 'BL Qty', key: 'bl_qty' },
+                                    { label: 'Total Packing Cost', key: 'packing' },
+                                    { label: 'Commission Value', key: 'commission' },
+                                    { label: 'BL Fees', key: 'bl_fees' },
+                                    { label: 'BL Collection Cost', key: 'bl_collection_cost' },
+                                    { label: 'Other Charges', key: 'other_charges' },
+                                    { label: 'Logistic Cost', key: 'logistic_cost' },
+                                    { label: 'PF Charges', key: 'pf_charges' },
+                                    { label: 'Expense Total', key: 'expense', bold: true },
+                                ];
+                                const show = (side, row) => {
+                                    const value = pl[side]?.[row.key];
+                                    if (row.text) return value || 'N/A';
+                                    return value === null || value === undefined ? '-' : format2Dec(value);
+                                };
+                                return (
+                                    <div key={plIndex} className="mb-6">
+                                        <table className="min-w-full bg-white border border-gray-200 shadow-md rounded-lg mb-4">
+                                            <thead className="bg-gray-100">
+                                                <tr>
+                                                    <th className="px-4 py-2 border-b text-left">Field Name</th>
+                                                    <th className="px-4 py-2 border-b text-left">Sales</th>
+                                                    <th className="px-4 py-2 border-b text-left">Purchase</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {rows.map((row) => (
+                                                    <tr key={row.key} className={row.bold ? 'font-semibold' : ''}>
+                                                        <td className="px-4 py-2 border-b">{row.label}</td>
+                                                        <td className="px-4 py-2 border-b">{show('sales', row)}</td>
+                                                        <td className="px-4 py-2 border-b">{show('purchase', row)}</td>
+                                                    </tr>
+                                                ))}
+                                                <tr className="font-semibold">
+                                                    <td className="px-4 py-2 border-b">Total Expense (incl. Purchase Invoice)</td>
+                                                    <td className="px-4 py-2 border-b" colSpan={2}>{format2Dec(pl.total_expense)}</td>
+                                                </tr>
+                                                <tr className="font-bold">
+                                                    <td className="px-4 py-2 border-b">Profit</td>
+                                                    <td className={`px-4 py-2 border-b ${pl.profit < 0 ? 'text-red-600' : 'text-green-700'}`} colSpan={2}>
+                                                        {format2Dec(pl.profit)}
+                                                    </td>
+                                                </tr>
+                                                <tr>
+                                                    <td className="px-4 py-2 border-b">Profit per MT</td>
+                                                    <td className="px-4 py-2 border-b" colSpan={2}>{format2Dec(pl.profit_per_mt)}</td>
+                                                </tr>
+                                                <tr>
+                                                    <td className="px-4 py-2 border-b">Remarks</td>
+                                                    <td className="px-4 py-2 border-b" colSpan={2}>{pl.remarks || 'N/A'}</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                );
+                            })
+                        ) : (
+                            <p>No P&L data available.</p>
                         )}
 
                     </>

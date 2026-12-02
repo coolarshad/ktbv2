@@ -1952,6 +1952,7 @@ class ExportTradeReportExcelView(APIView):
             sp_rows = []
             sp_prods_rows = []
             pf_rows = []
+            pf_charge_rows = []
 
             for sp in sp_list:
                 sp_id = sp.get('id', 'N/A')
@@ -1996,6 +1997,19 @@ class ExportTradeReportExcelView(APIView):
                         'Document Released Date': pf.get('release_docs_date', 'N/A'),
                         'Document Released By': pf.get('released_by', 'N/A'),
                     })
+                    pf_charges = pf.get('pf_charges', []) or []
+                    for charge in pf_charges:
+                        pf_charge_rows.append({
+                            'S&P ID': sp_id,
+                            'Charge Name': charge.get('name') or 'N/A',
+                            'Charge': fmt_2dec(charge.get('charge')),
+                        })
+                    if pf_charges:
+                        pf_charge_rows.append({
+                            'S&P ID': sp_id,
+                            'Charge Name': 'Total',
+                            'Charge': fmt_2dec(sum_pf_charges(pf)),
+                        })
 
             df_sp = pd.DataFrame(sp_rows) if sp_rows else pd.DataFrame([{'Status': 'No S&P data available'}])
             df_sp.to_excel(writer, sheet_name='Sales & Purchases', index=False)
@@ -2007,6 +2021,43 @@ class ExportTradeReportExcelView(APIView):
             if pf_rows:
                 df_pf = pd.DataFrame(pf_rows)
                 df_pf.to_excel(writer, sheet_name='Payment & Finance', index=False)
+
+            if pf_charge_rows:
+                pd.DataFrame(pf_charge_rows).to_excel(writer, sheet_name='PF Charges', index=False)
+
+            # 6. P&L Sheet (same calculation as the P&L screen, see trademgt/pl_calc.py)
+            pl_rows = []
+            for pl in report_data.get('pl') or []:
+                sales, purchase = pl['sales'], pl['purchase']
+                pl_rows.append({
+                    'P&L ID': pl['id'],
+                    'Sales TRN': sales['trn'],
+                    'Sales Invoice Number': sales['invoice_number'],
+                    'Sales Invoice Amount': fmt_2dec(sales['invoice_amount']),
+                    'Sales BL Qty': fmt_4dec(sales['bl_qty']),
+                    'Sales Commission Value': fmt_2dec(sales['commission']),
+                    'Sales Other Charges': fmt_2dec(sales['other_charges']),
+                    'Sales PF Charges': fmt_2dec(sales['pf_charges']),
+                    'Sales Expense Total': fmt_2dec(sales['expense']),
+                    'Purchase TRN': purchase['trn'],
+                    'Purchase Invoice Number': purchase['invoice_number'],
+                    'Purchase Invoice Amount': fmt_2dec(purchase['invoice_amount']),
+                    'Purchase BL Qty': fmt_4dec(purchase['bl_qty']),
+                    'Purchase Total Packing Cost': fmt_2dec(purchase['packing']),
+                    'Purchase Commission Value': fmt_2dec(purchase['commission']),
+                    'Purchase BL Fees': fmt_2dec(purchase['bl_fees']),
+                    'Purchase BL Collection Cost': fmt_2dec(purchase['bl_collection_cost']),
+                    'Purchase Other Charges': fmt_2dec(purchase['other_charges']),
+                    'Purchase Logistic Cost': fmt_2dec(purchase['logistic_cost']),
+                    'Purchase PF Charges': fmt_2dec(purchase['pf_charges']),
+                    'Purchase Expense Total': fmt_2dec(purchase['expense']),
+                    'Total Expense (incl. Purchase Invoice)': fmt_2dec(pl['total_expense']),
+                    'Profit': fmt_2dec(pl['profit']),
+                    'Profit per MT': fmt_2dec(pl['profit_per_mt']),
+                    'Remarks': pl.get('remarks') or 'N/A',
+                })
+            df_pl = pd.DataFrame(pl_rows) if pl_rows else pd.DataFrame([{'Status': 'No P&L data available'}])
+            df_pl.to_excel(writer, sheet_name='P&L', index=False)
 
         return response
 
