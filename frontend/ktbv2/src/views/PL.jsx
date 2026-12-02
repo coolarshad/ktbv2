@@ -242,7 +242,7 @@ function PL() {
     }, 0);
   };
 
-  const calculateSTotal = (pf) => {
+  const calculatePTotal = (pf) => {
     if (!pf || !pf.sp) return 0; // Handle undefined or null SP
     return parseFloat(
       (sumPackingCost(pf.sp) || 0) +
@@ -254,7 +254,7 @@ function PL() {
       (sumPFCharges(pf) || 0)
     );
   };
-   const calculatePTotal = (pf) => {
+   const calculateSTotal = (pf) => {
     if (!pf || !pf.sp) return 0; // Handle undefined or null SP
     return parseFloat(
       // (sumPackingCost(pf.sp) || 0) +
@@ -272,7 +272,7 @@ function PL() {
     if (!salesPF || !purchasePF) return 0; // Handle undefined salesPF or purchasePF
     const salesTotal = parseFloat(salesPF.sp?.invoice_amount || 0);
     const purchaseTotal = parseFloat(purchasePF.sp?.invoice_amount || 0);
-    const totalExpense = calculateSTotal(purchasePF) + calculateSTotal(salesPF);
+    const totalExpense = calculatePTotal(purchasePF) + calculateSTotal(salesPF);
     return salesTotal - purchaseTotal - totalExpense;
   };
 
@@ -519,8 +519,8 @@ function PL() {
                         <td className="py-2 px-4 border-t text-sm border-gray-200">
                           {(
                             (parseFloat(selectedPL.purchasePF?.sp?.invoice_amount) || 0) +
-                            calculateSTotal(selectedPL.purchasePF) +
-                            calculatePTotal(selectedPL.salesPF)
+                            calculatePTotal(selectedPL.purchasePF) +
+                            calculateSTotal(selectedPL.salesPF)
                           ).toFixed(2)}
                         </td>
 
