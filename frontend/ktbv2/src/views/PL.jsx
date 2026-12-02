@@ -169,61 +169,73 @@ function PL() {
   );
 
   const MiniGross = ({ sales_data, purchase_data }) => {
-    const { user } = useAuth();
-    // Helper function to calculate totals
-    const calculateSalesTotal = (bl_qty, rate_in_usd) => (parseFloat(bl_qty) || 0) * (parseFloat(rate_in_usd) || 0);
-    const calculateExpenseTotal = (commission_rate, bl_qty, logistic, packing) => ((parseFloat(commission_rate) || 0) * (parseFloat(bl_qty) || 0)) + (parseFloat(logistic) || 0) + (parseFloat(packing) || 0);
-    const calculatePurchaseTotal = (bl_qty, rate_in_usd) => (parseFloat(bl_qty) || 0) * (parseFloat(rate_in_usd) || 0);
-    const calculateGross = (salesTotal, purchaseTotal, expenseTotal) => salesTotal - purchaseTotal - expenseTotal;
-    const calculatePerUnit = (gross, sales_bl_qty) => sales_bl_qty ? gross / sales_bl_qty : 0;
+    const num = (v) => parseFloat(v) || 0;
+    const salesSP = sales_data?.sp;
+    const purchaseSP = purchase_data?.sp;
+    const salesRows = salesSP?.sp_product || [];
+    const purchaseRows = purchaseSP?.sp_product || [];
+    if (!salesSP || !purchaseSP || salesRows.length === 0) return null;
 
-    const indexOfLastItem = currentPage * 50;
-    const indexOfFirstItem = indexOfLastItem - 50;
-    const currentItems = plData?.slice(indexOfFirstItem, indexOfLastItem) || [];
-    const paginate = (pageNumber) => setCurrentPage(pageNumber);
+    const rowValue = (row) => num(row.bl_qty) * num(row.rate_in_usd);
+    const rowCommission = (sp, row) => num(row.bl_qty) * num(findTrade(sp, row)?.commission_rate);
 
+    // Share of an S&P invoice that belongs to one row: by row value, falling back to BL qty
+    const invoiceShare = (sp, rows, row) => {
+      const totalValue = rows.reduce((acc, r) => acc + rowValue(r), 0);
+      if (totalValue > 0) return num(sp.invoice_amount) * rowValue(row) / totalValue;
+      const totalQty = rows.reduce((acc, r) => acc + num(r.bl_qty), 0);
+      return totalQty > 0 ? num(sp.invoice_amount) * num(row.bl_qty) / totalQty : 0;
+    };
 
+    // Same components as calculatePTotal / calculateSTotal, minus commission,
+    // which is charged per product row instead
+    const purchaseSharedCost = (pf) =>
+      sumPackingCost(pf.sp) +
+      num(pf.sp.bl_fees) +
+      num(pf.sp.bl_collection_cost) +
+      sumOtherCharges(pf.sp) +
+      num(pf.sp.logistic_cost) +
+      sumPFCharges(pf);
+    const salesSharedCost = (pf) => sumOtherCharges(pf.sp) + sumPFCharges(pf);
+    const totalSharedCost = salesSharedCost(sales_data) + purchaseSharedCost(purchase_data);
+    const totalSalesQty = sumBLQty(salesSP);
+
+    // Match purchase row by product, falling back to the same position
+    const matchPurchaseRow = (salesRow, index) =>
+      purchaseRows.find((r) => r.product_code && r.product_code === salesRow.product_code) ||
+      purchaseRows.find((r) => r.product_name && r.product_name === salesRow.product_name) ||
+      purchaseRows[index];
 
     return (
       <>
-        {/* Mapping over sales and purchase data with index to pair them */}
-        {sales_data?.sp?.sp_product?.map((salesRow, index) => {
-          // Find corresponding purchase row by index
-          const purchaseRow = purchase_data?.sp?.sp_product?.[index];
-
-          // If there's no corresponding purchase row, we skip this pair
+        {salesRows.map((salesRow, index) => {
+          const purchaseRow = matchPurchaseRow(salesRow, index);
           if (!purchaseRow) return null;
 
-          // Calculating salesTotal, expenseTotal, purchaseTotal, gross, perUnit for this pair
-          const salesTotal = calculateSalesTotal(salesRow.bl_qty, salesRow.rate_in_usd);
-          const expenseTotal = calculateExpenseTotal(findTrade(sales_data?.sp, salesRow)?.commission_rate, salesRow.bl_qty, salesRow.logistic, sumPackingCost(sales_data?.sp),sales_data.sp.bl_fees,sales_data.sp.bl_collection_cost,sumOtherCharges(sales_data),sumPFCharges(sales_data)) + calculateExpenseTotal(findTrade(purchase_data?.sp, purchaseRow)?.commission_rate, purchaseRow.bl_qty, purchaseRow.logistic, sumPackingCost(purchase_data?.sp),sumOtherCharges(purchase_data),sumPFCharges(purchase_data));
-          const purchaseTotal = calculatePurchaseTotal(purchaseRow.bl_qty, purchaseRow.rate_in_usd);
-          const gross = calculateGross(salesTotal, purchaseTotal, expenseTotal);
-          const perUnit = calculatePerUnit(gross, salesRow.bl_qty);
+          const qtyShare = totalSalesQty > 0 ? num(salesRow.bl_qty) / totalSalesQty : 0;
+          const salesIncome = invoiceShare(salesSP, salesRows, salesRow);
+          const purchaseCost = invoiceShare(purchaseSP, purchaseRows, purchaseRow);
+          const expense =
+            rowCommission(salesSP, salesRow) +
+            rowCommission(purchaseSP, purchaseRow) +
+            totalSharedCost * qtyShare;
+          const gross = salesIncome - purchaseCost - expense;
+          const perUnit = num(salesRow.bl_qty) ? gross / num(salesRow.bl_qty) : 0;
 
           return (
             <div className="flex flex-col my-16 p-2" key={index}>
               <div className="border border-gray-300 rounded-md p-4 shadow-sm flex flex-wrap gap-4">
-                {/* Calculated Profit Information */}
                 <div className="text-sm border-gray-200 flex-1 min-w-[200px]">
-                  {/* <span>Sales Total: {salesTotal.toFixed(2)}</span><br />
-                <span>Expense Total: {expenseTotal.toFixed(2)}</span><br />
-                <span>Purchase Total: {purchaseTotal.toFixed(2)}</span><br /> */}
                   <span>Profit per product: {gross.toFixed(2)}</span><br />
                   <span>Profit per Unit: {perUnit.toFixed(2)}</span>
                 </div>
               </div>
             </div>
-
           );
         })}
       </>
     );
   };
-
-
-
-
 
   const fieldOptions = [
     { value: 'sales_trn__trn__trn', label: 'Sales TRN' },  // Trade TRN field in PreSalePurchase filter
