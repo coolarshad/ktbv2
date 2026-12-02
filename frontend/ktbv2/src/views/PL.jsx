@@ -196,7 +196,7 @@ function PL() {
 
           // Calculating salesTotal, expenseTotal, purchaseTotal, gross, perUnit for this pair
           const salesTotal = calculateSalesTotal(salesRow.bl_qty, salesRow.rate_in_usd);
-          const expenseTotal = calculateExpenseTotal(findTrade(sales_data?.sp, salesRow)?.commission_rate, salesRow.bl_qty, salesRow.logistic, sumPackingCost(sales_data?.sp)) + calculateExpenseTotal(findTrade(purchase_data?.sp, purchaseRow)?.commission_rate, purchaseRow.bl_qty, purchaseRow.logistic, sumPackingCost(purchase_data?.sp));
+          const expenseTotal = calculateExpenseTotal(findTrade(sales_data?.sp, salesRow)?.commission_rate, salesRow.bl_qty, salesRow.logistic, sumPackingCost(sales_data?.sp),sales_data.sp.bl_fees,sales_data.sp.bl_collection_cost,sumOtherCharges(sales_data),sumPFCharges(sales_data)) + calculateExpenseTotal(findTrade(purchase_data?.sp, purchaseRow)?.commission_rate, purchaseRow.bl_qty, purchaseRow.logistic, sumPackingCost(purchase_data?.sp),sumOtherCharges(purchase_data),sumPFCharges(purchase_data));
           const purchaseTotal = calculatePurchaseTotal(purchaseRow.bl_qty, purchaseRow.rate_in_usd);
           const gross = calculateGross(salesTotal, purchaseTotal, expenseTotal);
           const perUnit = calculatePerUnit(gross, salesRow.bl_qty);
