@@ -7,6 +7,11 @@ import re
 
 logger = logging.getLogger(__name__)
 
+
+def is_cancel_category(trade_category):
+    """True for the 'Sales Cancel' / 'Purchase Cancel' trade categories."""
+    return 'cancel' in (trade_category or '').lower()
+
 # Create your models here.
 class Trade(models.Model):
     TRADE_TYPES = [('Sales', 'Sales'), ('Purchase', 'Purchase')]
@@ -82,6 +87,10 @@ class Trade(models.Model):
 
     def get_absolute_url(self):
         return reverse("Trade_detail", kwargs={"pk": self.pk})
+
+    @property
+    def is_cancelled(self):
+        return is_cancel_category(self.trade_category)
 
 class TradeProduct(models.Model):
     trade = models.ForeignKey(Trade, on_delete=models.CASCADE, related_name='trade_products')
@@ -1217,12 +1226,12 @@ def recalculate_trade_product_ref(product_code):
     total_purchase_qty = TradeProduct.objects.filter(
         product_code=product_code, 
         trade__trade_type='Purchase'
-    ).aggregate(total=models.Sum('trade_qty'))['total'] or 0.0
+    ).exclude(trade__trade_category__icontains='cancel').aggregate(total=models.Sum('trade_qty'))['total'] or 0.0
     
     total_sales_consuming_purchase = TradeProduct.objects.filter(
         ref_product_code=product_code, 
         trade__trade_type='Sales'
-    ).aggregate(total=models.Sum('trade_qty'))['total'] or 0.0
+    ).exclude(trade__trade_category__icontains='cancel').aggregate(total=models.Sum('trade_qty'))['total'] or 0.0
     
     purchase_ref_balance = round(float(total_purchase_qty) - float(total_sales_consuming_purchase), 4)
     
@@ -1242,12 +1251,12 @@ def recalculate_trade_product_ref(product_code):
     total_sales_qty = TradeProduct.objects.filter(
         product_code=product_code, 
         trade__trade_type='Sales'
-    ).aggregate(total=models.Sum('trade_qty'))['total'] or 0.0
+    ).exclude(trade__trade_category__icontains='cancel').aggregate(total=models.Sum('trade_qty'))['total'] or 0.0
     
     total_purchase_consuming_sales = TradeProduct.objects.filter(
         ref_product_code=product_code, 
         trade__trade_type='Purchase'
-    ).aggregate(total=models.Sum('trade_qty'))['total'] or 0.0
+    ).exclude(trade__trade_category__icontains='cancel').aggregate(total=models.Sum('trade_qty'))['total'] or 0.0
     
     sales_ref_balance = round(float(total_sales_qty) - float(total_purchase_consuming_sales), 4)
     

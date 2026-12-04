@@ -221,7 +221,7 @@ const Company = ({ mode = 'add', companyId = null }) => {
       <div className="space-y-4 w-full">
   <h2 className="text-xl font-semibold mb-4">Existing Companies</h2>
   <ul className="space-y-4">
-    {companies.map((company) => (
+    {[...companies].sort((a, b) => (a.name || "").localeCompare(b.name || "", undefined, { sensitivity: "base", numeric: true })).map((company) => (
       <li
         key={company.id}
         className="border border-gray-300 p-4 rounded flex justify-between items-center"

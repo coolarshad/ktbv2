@@ -115,7 +115,7 @@ const ShipmentSize = ({ mode = 'add', id = null }) => {
       <div className="space-y-4 w-full">
         <h2 className="text-xl font-semibold mb-4">Existing Shipment Size</h2>
         <ul className="space-y-4">
-          {sizes.map(size => (
+          {[...sizes].sort((a, b) => (a.name || "").localeCompare(b.name || "", undefined, { sensitivity: "base", numeric: true })).map(size => (
             <li key={size.id} className="border border-gray-300 p-4 rounded flex justify-between items-center">
               <div>
                 <h3 className="text-lg font-medium">{size.name}</h3>

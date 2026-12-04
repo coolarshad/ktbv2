@@ -5,7 +5,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import Select from 'react-select';
 import debounce from 'lodash.debounce';
 import { toast } from 'react-toastify';
-import { capitalizeKey, BASE_URL } from '../utils';
+import { capitalizeKey, BASE_URL, hasPermission, canUserDeleteApproved } from '../utils';
 import { format2Dec, format4Dec } from '../dateUtils';
 import DateInputWithIcon from '../components/DateInputWithIcon';
 import MultiUserSelector from '../components/MultiUserSelector';
@@ -111,7 +111,21 @@ const TradeForm = ({ mode = 'add' }) => {
     const [formData, setFormData] = useState(initialFormData);
 
     const tradeTypeOptions = ['Sales', 'Purchase'];
-    const tradeCategoryOptions = ['Sales', 'Sales Cancel', 'Purchase', 'Purchase Cancel'];
+    // Category saved on the server when the trade was loaded (update mode)
+    const loadedCategoryRef = useRef('');
+    const isCancelCategory = (category) => (category || '').toLowerCase().includes('cancel');
+
+    // Cancelling acts like deleting the trade, so it needs the same permission as Delete.
+    // Cancel options are not offered when creating a trade.
+    const tradeDeletePerms = ['delete_trade_approval', 'delete_trade_approved'];
+    const canCancelTrade = mode === 'update' && (
+        (formData.reviewed || formData.approved)
+            ? canUserDeleteApproved(user, tradeDeletePerms)
+            : hasPermission(user, tradeDeletePerms)
+    );
+    const tradeCategoryOptions = canCancelTrade || isCancelCategory(formData.trade_category)
+        ? ['Sales', 'Sales Cancel', 'Purchase', 'Purchase Cancel']
+        : ['Sales', 'Purchase'];
 
     const [companyOptions, setCompanyOptions] = useState([]);
     const [customerOptions, setCustomerOptions] = useState([]);
@@ -167,7 +181,7 @@ const TradeForm = ({ mode = 'add' }) => {
     const [tradesList, setTradesList] = useState([]);
     useEffect(() => {
         // Fetch all trades to populate the relatedTrades options
-        axios.get('/trademgt/trades?reviewed=true')
+        axios.get('/trademgt/trades?reviewed=true&exclude_cancelled=true')
             .then(response => {
                 setTradesList(response.data);
                 const options = response.data.map(trade => ({
@@ -282,6 +296,7 @@ const TradeForm = ({ mode = 'add' }) => {
                     });
 
                     setIsContractBalanceQtyReadOnly(!formattedProducts.some(p => !p.isContractReadOnly));
+                    loadedCategoryRef.current = data.trade_category || '';
 
                     setFormData(prevData => ({
                         ...prevData,
@@ -988,6 +1003,12 @@ const TradeForm = ({ mode = 'add' }) => {
                 'Content-Type': 'multipart/form-data'
             }
         };
+
+        // Cancelling works like Delete Trade and cannot be undone, so confirm first
+        if (mode === 'update' && isCancelCategory(formData.trade_category) && !isCancelCategory(loadedCategoryRef.current)) {
+            const confirmed = window.confirm(`Are you sure you want to cancel this trade (${formData.trade_category})? This cannot be undone.`);
+            if (!confirmed) return;
+        }
 
         // Call the debounced submit function instead of direct axios calls
         debouncedSubmit(formDataToSend, config);

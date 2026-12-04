@@ -129,6 +129,7 @@ const PrePaymentForm = ({ mode = 'add' }) => {
             approved: true, 
             reviewed: true,
             exclude_prepayment: true,
+            exclude_cancelled: true,
             current_prepayment_id: mode === 'update' ? id : undefined
         }, setTrnOptions);  // Example with params
     }, [mode, id]);

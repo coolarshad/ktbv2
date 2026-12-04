@@ -334,7 +334,7 @@ function PaymentFinance() {
                       <td className="py-2 px-4 text-gray-800">{selectedPF.sp.trn.trader_name}</td>
                     </tr>
                     <tr className="border-b border-gray-200">
-                      <td className="py-2 px-4 text-gray-600 font-medium capitalize">Insurrance Policy Number</td>
+                      <td className="py-2 px-4 text-gray-600 font-medium capitalize">Insurance Policy Number</td>
                       <td className="py-2 px-4 text-gray-800">{selectedPF.sp.trn.insurance_policy_number}</td>
                     </tr>
                     <tr className="border-b border-gray-200">
@@ -366,10 +366,16 @@ function PaymentFinance() {
                       <th className="py-2 px-4 border-b border-gray-200 text-sm font-medium">Unit</th>
                       <th className="py-2 px-4 border-b border-gray-200 text-sm font-medium">Batch number</th>
                       <th className="py-2 px-4 border-b border-gray-200 text-sm font-medium">Production Date</th>
+                      <th className="py-2 px-4 border-b border-gray-200 text-sm font-medium">Total Packing Cost</th>
+                      <th className="py-2 px-4 border-b border-gray-200 text-sm font-medium">Packaging Supplier</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {selectedPF.sp.sp_product?.map(product => (
+                    {selectedPF.sp.sp_product?.map(product => {
+                      const tradeProduct = selectedPF.sp.trn?.trade_products?.find(
+                        item => item.product_name === product.product_name && item.product_code === product.product_code
+                      );
+                      return (
                       <tr key={product.id}>
 
                         <td className="py-2 px-4 border-b border-gray-200 text-sm">{product.productName.name}</td>
@@ -377,9 +383,12 @@ function PaymentFinance() {
                         <td className="py-2 px-4 border-b border-gray-200 text-sm">{product.trade_qty_unit}</td>
                         <td className="py-2 px-4 border-b border-gray-200 text-sm">{product.batch_number}</td>
                         <td className="py-2 px-4 border-b border-gray-200 text-sm">{product.production_date}</td>
+                        <td className="py-2 px-4 border-b border-gray-200 text-sm">{format2Dec(tradeProduct?.total_packing_cost)}</td>
+                        <td className="py-2 px-4 border-b border-gray-200 text-sm">{tradeProduct?.supplier?.name || '-'}</td>
 
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
                 <h3 className="text-lg mt-4 text-center">S&P Extra Charges</h3>

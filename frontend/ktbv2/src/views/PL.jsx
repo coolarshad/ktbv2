@@ -147,34 +147,15 @@ function PL() {
   const sumLogistic = (sp) =>
     sp?.sp_product?.reduce((acc, row) => acc + (parseFloat(row.logistic) || 0), 0) || 0;
 
-  const MiniTable = ({ data }) => (
-    <>
-      {data?.sp?.sp_product?.map((row, index) => (
-        <div className="flex flex-col p-2" key={index}>
-          <div className="border border-gray-300 rounded-md p-4 shadow-sm grid grid-cols-3 gap-4">
-            {/* <span className="text-sm border-gray-200">Product Code: {row.product_code}</span> */}
-            <span className="text-sm border-gray-200">Product Name: {row.productName?.name}</span>
-            <span className="text-sm border-gray-200">BL Qty: {row.bl_qty}</span>
-            <span className="text-sm border-gray-200">Trade Unit: {row.trade_qty_unit}</span>
-            <span className="text-sm border-gray-200">Rate in USD: {row.rate_in_usd}</span>
-            {/* <span className="text-sm border-gray-200">Commission Rate: {findTrade(data?.sp, row)?.commission_rate}</span> */}
-            {/* <span className="text-sm border-gray-200">Packaging Supplier: {findTrade(data.sp,row).supplier.name}</span> */}
-            {/* <span className="text-sm border-gray-200">Packaging Sum: {sumPackingCost(data?.sp)}</span> */}
-            {/* <span className="text-sm border-gray-200">Logistic: {row.logistic}</span> */}
-            {/* <span>Product Code: {row.product_code}</span> */}
-          </div>
-        </div>
-      ))}
-    </>
-  );
-
-  const MiniGross = ({ sales_data, purchase_data }) => {
+  // Pair each sales product row with its purchase product row and work out its profit.
+  // Profit logic is unchanged from the previous per-product Profit/Loss cards.
+  const buildProductPLRows = (sales_data, purchase_data) => {
     const num = (v) => parseFloat(v) || 0;
     const salesSP = sales_data?.sp;
     const purchaseSP = purchase_data?.sp;
     const salesRows = salesSP?.sp_product || [];
     const purchaseRows = purchaseSP?.sp_product || [];
-    if (!salesSP || !purchaseSP || salesRows.length === 0) return null;
+    if (!salesSP && !purchaseSP) return [];
 
     const rowValue = (row) => num(row.bl_qty) * num(row.rate_in_usd);
     const rowCommission = (sp, row) => num(row.bl_qty) * num(findTrade(sp, row)?.commission_rate);
@@ -197,7 +178,8 @@ function PL() {
       num(pf.sp.logistic_cost) +
       sumPFCharges(pf);
     const salesSharedCost = (pf) => sumOtherCharges(pf.sp) + sumPFCharges(pf);
-    const totalSharedCost = salesSharedCost(sales_data) + purchaseSharedCost(purchase_data);
+    const canCalculate = !!salesSP && !!purchaseSP;
+    const totalSharedCost = canCalculate ? salesSharedCost(sales_data) + purchaseSharedCost(purchase_data) : 0;
     const totalSalesQty = sumBLQty(salesSP);
 
     // Match purchase row by product, falling back to the same position
@@ -206,34 +188,93 @@ function PL() {
       purchaseRows.find((r) => r.product_name && r.product_name === salesRow.product_name) ||
       purchaseRows[index];
 
+    const usedPurchaseRows = new Set();
+    const rows = salesRows.map((salesRow, index) => {
+      const purchaseRow = canCalculate ? matchPurchaseRow(salesRow, index) : undefined;
+      if (!purchaseRow) return { salesRow, purchaseRow: null, gross: null, perUnit: null };
+      usedPurchaseRows.add(purchaseRow);
+
+      const qtyShare = totalSalesQty > 0 ? num(salesRow.bl_qty) / totalSalesQty : 0;
+      const salesIncome = invoiceShare(salesSP, salesRows, salesRow);
+      const purchaseCost = invoiceShare(purchaseSP, purchaseRows, purchaseRow);
+      const expense =
+        rowCommission(salesSP, salesRow) +
+        rowCommission(purchaseSP, purchaseRow) +
+        totalSharedCost * qtyShare;
+      const gross = salesIncome - purchaseCost - expense;
+      const perUnit = num(salesRow.bl_qty) ? gross / num(salesRow.bl_qty) : 0;
+      return { salesRow, purchaseRow, gross, perUnit };
+    });
+
+    // Purchase products that no sales product matched are still listed
+    purchaseRows
+      .filter((r) => !usedPurchaseRows.has(r))
+      .forEach((purchaseRow) => rows.push({ salesRow: null, purchaseRow, gross: null, perUnit: null }));
+
+    return rows;
+  };
+
+  const ProductPLTable = ({ sales_data, purchase_data }) => {
+    const rows = buildProductPLRows(sales_data, purchase_data);
+    const cell = "py-2 px-4 border-t text-sm border-gray-200";
+    const head = "py-2 px-4 text-left text-gray-700 font-semibold";
+    const productCells = (row) =>
+      row ? (
+        <>
+          <td className={cell}>{row.productName?.name}</td>
+          <td className={cell}>{row.bl_qty}</td>
+          <td className={cell}>{row.trade_qty_unit}</td>
+          <td className={`${cell} border-r`}>{row.rate_in_usd}</td>
+        </>
+      ) : (
+        <>
+          <td className={cell}>-</td>
+          <td className={cell}>-</td>
+          <td className={cell}>-</td>
+          <td className={`${cell} border-r`}>-</td>
+        </>
+      );
+
     return (
-      <>
-        {salesRows.map((salesRow, index) => {
-          const purchaseRow = matchPurchaseRow(salesRow, index);
-          if (!purchaseRow) return null;
-
-          const qtyShare = totalSalesQty > 0 ? num(salesRow.bl_qty) / totalSalesQty : 0;
-          const salesIncome = invoiceShare(salesSP, salesRows, salesRow);
-          const purchaseCost = invoiceShare(purchaseSP, purchaseRows, purchaseRow);
-          const expense =
-            rowCommission(salesSP, salesRow) +
-            rowCommission(purchaseSP, purchaseRow) +
-            totalSharedCost * qtyShare;
-          const gross = salesIncome - purchaseCost - expense;
-          const perUnit = num(salesRow.bl_qty) ? gross / num(salesRow.bl_qty) : 0;
-
-          return (
-            <div className="flex flex-col my-16 p-2" key={index}>
-              <div className="border border-gray-300 rounded-md p-4 shadow-sm flex flex-wrap gap-4">
-                <div className="text-sm border-gray-200 flex-1 min-w-[200px]">
-                  <span>Profit per product: {gross.toFixed(2)}</span><br />
-                  <span>Profit per Unit: {perUnit.toFixed(2)}</span>
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </>
+      <div className="overflow-x-auto">
+        <table className="min-w-full bg-white border border-gray-200 rounded-lg shadow-sm">
+          <thead className="border-b border-gray-200">
+            <tr className="bg-gray-300">
+              <th className={`${head} border`} colSpan="4">Purchase Products</th>
+              <th className={`${head} border`} colSpan="4">Sales Products</th>
+              <th className={`${head} border`} colSpan="2">Profit/Loss</th>
+            </tr>
+            <tr>
+              <th className={head}>Product Name</th>
+              <th className={head}>BL Qty</th>
+              <th className={head}>Trade Unit</th>
+              <th className={`${head} border-r border-gray-200`}>Rate in USD</th>
+              <th className={head}>Product Name</th>
+              <th className={head}>BL Qty</th>
+              <th className={head}>Trade Unit</th>
+              <th className={`${head} border-r border-gray-200`}>Rate in USD</th>
+              <th className={head}>Profit per Product</th>
+              <th className={head}>Profit per Unit</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 ? (
+              <tr>
+                <td className={`${cell} text-center`} colSpan="10">No products</td>
+              </tr>
+            ) : (
+              rows.map((r, index) => (
+                <tr key={index}>
+                  {productCells(r.purchaseRow)}
+                  {productCells(r.salesRow)}
+                  <td className={cell}>{r.gross === null ? '-' : r.gross.toFixed(2)}</td>
+                  <td className={cell}>{r.perUnit === null ? '-' : r.perUnit.toFixed(2)}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
     );
   };
 
@@ -395,9 +436,9 @@ function PL() {
                         <td className="py-2 px-4 border-t text-sm border-gray-200">{selectedPL.purchasePF?.sp?.trn?.trader_name}</td>
                       </tr>
                       <tr>
-                        <td className="py-2 px-4 border-t text-sm border-gray-200">Insurrance policy number</td>
+                        <td className="py-2 px-4 border-t text-sm border-gray-200">Insurance policy number</td>
                         <td className="py-2 px-4 border-t text-sm border-gray-200">{selectedPL.salesPF?.sp?.trn?.insurance_policy_number}</td>
-                        <td className="py-2 px-4 border-t text-sm border-gray-200">Insurrance policy number</td>
+                        <td className="py-2 px-4 border-t text-sm border-gray-200">Insurance policy number</td>
                         <td className="py-2 px-4 border-t text-sm border-gray-200">{selectedPL.purchasePF?.sp?.trn?.insurance_policy_number}</td>
                       </tr>
                       <tr>
@@ -541,22 +582,8 @@ function PL() {
 
                   </table>
 
-                  <div className="flex justify-around p-4">
-                    <div>
-                      <h3 className="text-lg font-bold text-gray-800">Sales Products</h3>
-                      <MiniTable data={selectedPL.salesPF} />
-
-                    </div>
-
-                    <div>
-                      <h3 className="text-lg font-bold text-gray-800">Purchase Products</h3>
-                      <MiniTable data={selectedPL.purchasePF} />
-                    </div>
-                    <div>
-                      <h3 className="text-lg font-bold text-gray-800">Profit/Loss</h3>
-                      <MiniGross sales_data={selectedPL.salesPF} purchase_data={selectedPL.purchasePF} />
-                    </div>
-
+                  <div className="p-4">
+                    <ProductPLTable sales_data={selectedPL.salesPF} purchase_data={selectedPL.purchasePF} />
                   </div>
 
                   <div className="p-4 text-center mb-4">

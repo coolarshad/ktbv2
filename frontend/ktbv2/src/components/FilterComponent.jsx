@@ -107,11 +107,18 @@ const FilterComponent = ({
       const tradeTypes = [];
       if (salesChecked) tradeTypes.push('sales');
       if (purchaseChecked) tradeTypes.push('purchase');
-      if (cancelChecked) tradeTypes.push('cancel');
+      // On trade lists (flag 1) Cancel filters by trade category (Sales Cancel / Purchase Cancel)
+      if (cancelChecked && flag !== 1) tradeTypes.push('cancel');
 
       if (flag) {
         if (tradeTypes.length > 0) {
           params.trade_type__icontains = tradeTypes.join('|');
+        }
+        if (cancelChecked && flag === 1) {
+          params.trade_category__icontains = 'cancel';
+        } else if (flag === 1 && (salesChecked || purchaseChecked)) {
+          // Sales / Purchase alone should not include their cancelled trades
+          params.exclude_cancelled = true;
         }
       } else {
         if (tradeTypes.length > 0) {
@@ -175,11 +182,18 @@ const FilterComponent = ({
       const tradeTypes = [];
       if (salesChecked) tradeTypes.push('sales');
       if (purchaseChecked) tradeTypes.push('purchase');
-      if (cancelChecked) tradeTypes.push('cancel');
+      // On trade lists (flag 1) Cancel filters by trade category (Sales Cancel / Purchase Cancel)
+      if (cancelChecked && flag !== 1) tradeTypes.push('cancel');
 
       if (flag) {
         if (tradeTypes.length > 0) {
           queryParams.append('trade_type__icontains', tradeTypes.join('|'));
+        }
+        if (cancelChecked && flag === 1) {
+          queryParams.append('trade_category__icontains', 'cancel');
+        } else if (flag === 1 && (salesChecked || purchaseChecked)) {
+          // Sales / Purchase alone should not include their cancelled trades
+          queryParams.append('exclude_cancelled', 'true');
         }
       } else {
         if (tradeTypes.length > 0) {

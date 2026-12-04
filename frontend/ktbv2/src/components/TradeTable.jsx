@@ -85,7 +85,7 @@ const TradeTable = ({ data, onDelete, onView, onRowClick, basePerm }) => {
               flattenedData.map((row, index) => (
                 <tr key={index} onClick={() => onRowClick(row.trade.id)} className="hover:bg-gray-50 transition-colors cursor-pointer">
                   <td className="py-2 px-4 border-b border-gray-200 text-sm font-medium sticky left-0 z-10 bg-white min-w-[60px] max-w-[60px] w-[60px] whitespace-nowrap">{row.trade.id}</td>
-                  <td className="py-2 px-2 border-b border-gray-200 text-sm font-medium sticky left-[60px] z-10 bg-white min-w-[95px] max-w-[95px] w-[95px] whitespace-nowrap overflow-hidden text-ellipsis" title={row.trade.trade_type}>{row.trade.trade_type}</td>
+                  <td className="py-2 px-2 border-b border-gray-200 text-sm font-medium sticky left-[60px] z-10 bg-white min-w-[95px] max-w-[95px] w-[95px] whitespace-nowrap overflow-hidden text-ellipsis" title={row.trade.trade_category}>{row.trade.trade_category}</td>
                   <td className="py-2 px-2 border-b border-gray-200 text-sm font-medium sticky left-[155px] z-10 bg-white min-w-[115px] max-w-[115px] w-[115px] whitespace-nowrap overflow-hidden text-ellipsis border-r border-gray-300" title={row.trade.trn}>{row.trade.trn}</td>
                   {/* <td className="py-2 px-4 border-b border-gray-200 text-sm font-medium sticky left-[270px] z-10 bg-white min-w-[220px] max-w-[220px] w-[220px] whitespace-normal break-words">{row.trade.companyName?.name || '-'}</td> */}
                   <td className="py-2 px-4 border-b border-gray-200 text-sm font-medium min-w-[220px] whitespace-normal break-words">{row.trade.customer?.name || '-'}</td>

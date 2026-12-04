@@ -118,7 +118,7 @@ class TradeView(APIView):
                 other_trades = TradeProduct.objects.filter(
                     product_code=clean_code,
                     trade__trade_type=trade.trade_type
-                ).exclude(trade=trade).select_related('trade')
+                ).exclude(trade=trade).exclude(trade__trade_category__icontains='cancel').select_related('trade')
 
                 if has_pre_sp:
                     prod['can_edit_total_contract_qty'] = False
@@ -141,6 +141,8 @@ class TradeView(APIView):
 
         else:  # If `pk` is not provided, list all trades
             queryset = get_authorized_queryset(request, Trade.objects.all()).prefetch_related('trade_products', 'trade_extra_costs')
+
+            # exclude_cancelled=true is handled by TradeFilter (cancelled trades act as deleted for later stages)
             
             exclude_presalepurchase = request.query_params.get('exclude_presalepurchase')
             if exclude_presalepurchase == 'true':
@@ -186,6 +188,10 @@ class TradeView(APIView):
 
     def post(self, request, *args, **kwargs):
         data = request.data
+
+        # A trade can only be cancelled after it is created (by editing its category)
+        if is_cancel_category(data.get('trade_category')):
+            return Response({'error': 'A new trade cannot be created as cancelled.'}, status=status.HTTP_400_BAD_REQUEST)
         # Prepare trade data separately
         # import pdb;pdb.set_trace()
         
@@ -434,7 +440,94 @@ class TradeView(APIView):
             
             
         return Response(trade_serializer.data, status=status.HTTP_201_CREATED)
-   
+
+    TRADE_DELETE_PERMS = ['delete_trade', 'delete_trade_approval', 'delete_trade_approved', 'delete_trade_form', 'delete_trade_form_approved', 'delete_trade_review']
+
+    def cancel_trade(self, request, trade, new_category):
+        """
+        Cancel a trade (category 'Sales Cancel' / 'Purchase Cancel').
+        Same rules and effects as deleting the trade, but the trade record is kept.
+        Only the trade category is changed; other submitted edits are not applied.
+        """
+        expected_category = f"{trade.trade_type} Cancel"
+        if new_category != expected_category:
+            return Response({'error': f"Invalid category for {trade.trade_type}."}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Same permission as delete
+        user = request.user
+        if trade.reviewed or trade.approved:
+            if not can_user_delete_approved(user, self.TRADE_DELETE_PERMS):
+                return Response(
+                    {'error': 'Only Superuser or Manager2 with delete permission can cancel reviewed or approved trades.'},
+                    status=status.HTTP_403_FORBIDDEN
+                )
+        elif not (user.is_superuser or user.permissions.filter(code__in=self.TRADE_DELETE_PERMS).exists()):
+            return Response({'error': 'You do not have permission to cancel this trade.'}, status=status.HTTP_403_FORBIDDEN)
+
+        notified_users = request.data.getlist('notifiedUsers[]') if hasattr(request.data, 'getlist') else request.data.get('notifiedUsers[]', [])
+        if not isinstance(notified_users, list):
+            notified_users = [notified_users] if notified_users else []
+        notified_user_ids = list(map(int, notified_users))
+
+        with transaction.atomic():
+            # Lock the trade so it cannot be cancelled twice or used downstream meanwhile
+            trade = Trade.objects.select_for_update().get(pk=trade.pk)
+            if trade.is_cancelled:
+                return Response({'error': 'This trade is already cancelled.'}, status=status.HTTP_400_BAD_REQUEST)
+
+            # Same checks as delete
+            if PreSalePurchase.objects.filter(trn=trade).exists():
+                return Response({'error': 'Cannot cancel this trade because it has associated Pre-Sale/Purchase records.'}, status=status.HTTP_400_BAD_REQUEST)
+            if PrePayment.objects.filter(trn=trade).exists():
+                return Response({'error': 'Cannot cancel this trade because it has associated Pre-Payment records.'}, status=status.HTTP_400_BAD_REQUEST)
+            if SalesPurchase.objects.filter(trn=trade).exists():
+                return Response({'error': 'Cannot cancel this trade because it has associated Sales/Purchase records.'}, status=status.HTTP_400_BAD_REQUEST)
+
+            trade_products = list(TradeProduct.objects.filter(trade=trade))
+
+            # Return each product's trade qty to the contract balance (same as delete)
+            for product in trade_products:
+                try:
+                    trace = TradeProductTrace.objects.get(
+                        product_code=product.product_code,
+                        trade_type=trade.trade_type
+                    )
+                    trace.contract_balance_qty += product.trade_qty
+                    trace.save()
+                except Exception as e:
+                    pass
+
+            # Remove its pending rows (delete removes them through cascade)
+            TradePending.objects.filter(trn=trade).delete()
+
+            trade.trade_category = new_category
+            trade.save(update_fields=['trade_category'])
+
+            # Recalculate product references now that this trade is excluded
+            for product in trade_products:
+                recalculate_trade_product_ref(product.product_code)
+                recalculate_trade_product_ref(product.ref_product_code)
+
+            if notified_user_ids:
+                trade.notified_users.add(*notified_user_ids)
+
+            custom_msg = request.data.get('notification_message')
+            NotificationService.notify_users_explicit(
+                actor=actor,
+                notified_user_ids=notified_user_ids,
+                verb=f"Trade Cancelled for {trade.trn}",
+                message=custom_msg if custom_msg else f"Trade {trade.trn} has been cancelled by {request.user.name if hasattr(request.user, 'name') else 'User'}",
+                target_url=f"/trade-form/{trade.id}"
+            )
+            NotificationService.notify_all_general(
+                actor=actor,
+                verb=f"Trade Cancelled for {trade.trn}",
+                message=f"Trade {trade.trn} was cancelled.",
+                target_url=f"/trade-form/{trade.id}"
+            )
+
+        return Response(TradeSerializer(trade).data, status=status.HTTP_200_OK)
+
     def put(self, request, *args, **kwargs):
         pk = kwargs.get('pk')
         data = request.data
@@ -443,6 +536,14 @@ class TradeView(APIView):
             trade = Trade.objects.get(pk=pk)
         except Trade.DoesNotExist:
             return Response({'error': 'Trade not found'}, status=status.HTTP_404_NOT_FOUND)
+
+        # A cancelled trade is final: it cannot be edited or un-cancelled
+        if trade.is_cancelled:
+            return Response({'error': 'This trade is cancelled and cannot be edited.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Changing the category to Sales Cancel / Purchase Cancel cancels the trade
+        if is_cancel_category(data.get('trade_category')):
+            return self.cancel_trade(request, trade, data.get('trade_category'))
         
 
         # Prepare trade data separately
@@ -682,7 +783,7 @@ class TradeView(APIView):
                             other_trades = TradeProduct.objects.filter(
                                 product_code=p_code,
                                 trade__trade_type=trade.trade_type
-                            ).exclude(trade=trade).select_related('trade')
+                            ).exclude(trade=trade).exclude(trade__trade_category__icontains='cancel').select_related('trade')
                             if other_trades.exists():
                                 other_trns = ", ".join(list(other_trades.values_list('trade__trn', flat=True).distinct()[:3]))
                                 return Response({
@@ -784,7 +885,8 @@ class TradeView(APIView):
         with transaction.atomic():
             try:
                 # Get all trade products before deletion to update traces
-                trade_products = TradeProduct.objects.filter(trade=trade)
+                # (a cancelled trade already returned its quantities when it was cancelled)
+                trade_products = TradeProduct.objects.none() if trade.is_cancelled else TradeProduct.objects.filter(trade=trade)
                 
                 # Update TradeProductTrace for each product being deleted
                 for product in trade_products:
@@ -822,6 +924,8 @@ class TradeApproveView(APIView):
             with transaction.atomic():
                 # Retrieve the trade object
                 trade = Trade.objects.get(id=trade_id)
+                if trade.is_cancelled:
+                    return Response({'detail': 'This trade is cancelled and cannot be approved.'}, status=status.HTTP_400_BAD_REQUEST)
 
                 # Update trade approval status
                 trade.approved = True
@@ -878,6 +982,8 @@ class TradeReviewView(APIView):
             with transaction.atomic():
                 # Retrieve the trade object
                 trade = Trade.objects.get(id=trade_id)
+                if trade.is_cancelled:
+                    return Response({'detail': 'This trade is cancelled and cannot be reviewed.'}, status=status.HTTP_400_BAD_REQUEST)
                 # Update trade approval status
                 trade.reviewed = True
                 trade.save()
@@ -2421,6 +2527,17 @@ class PaymentFinanceView(APIView):
             i += 1
 
         with transaction.atomic():
+            # Prevent duplicate PaymentFinance for the same S&P.
+            # Lock the S&P row so concurrent create requests for it are processed one at a time.
+            sp_id = str(data.get('sp') or '').strip()
+            if sp_id.isdigit():
+                SalesPurchase.objects.select_for_update().filter(pk=int(sp_id)).first()
+                if PaymentFinance.objects.filter(sp_id=int(sp_id)).exists():
+                    return Response(
+                        {'error': 'A Payment & Finance entry already exists for this TRN (S&P).'},
+                        status=status.HTTP_400_BAD_REQUEST
+                    )
+
             context = get_serializer_context_cache(request)
             pf_serializer = PaymentFinanceSerializer(data=pf_data, context=context)
             if pf_serializer.is_valid():
@@ -3031,7 +3148,7 @@ class PrintView(APIView):
                 other_trades = TradeProduct.objects.filter(
                     product_code=clean_code,
                     trade__trade_type=trade.trade_type
-                ).exclude(trade=trade).select_related('trade')
+                ).exclude(trade=trade).exclude(trade__trade_category__icontains='cancel').select_related('trade')
 
                 if has_pre_sp:
                     prod['can_edit_total_contract_qty'] = False
@@ -3194,14 +3311,14 @@ class RefBalanceView(APIView):
                 trade__trn=ref_trn,
                 product_code=product_code,
                 trade__trade_type=negate_trade_type(trade_type)
-            ).first()
+            ).exclude(trade__trade_category__icontains='cancel').first()
             
             if parent_product:
                 consumed_query = TradeProduct.objects.filter(
                     ref_trn=ref_trn,
                     ref_product_code=product_code,
                     trade__trade_type=trade_type
-                )
+                ).exclude(trade__trade_category__icontains='cancel')
                 if current_trade_id and current_trade_id not in ['undefined', 'null', '']:
                     consumed_query = consumed_query.exclude(trade_id=current_trade_id)
                     

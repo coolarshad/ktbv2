@@ -244,7 +244,8 @@ const SalesPurchaseForm = ({ mode = 'add' }) => {
     useEffect(() => {
         fetchData('/trademgt/trades', {
             approved: true,
-            reviewed: true
+            reviewed: true,
+            exclude_cancelled: true
         }, setTrnOptions);  // Example with params
         fetchData('/trademgt/unit', {}, setUnitOptions);
         fetchData('/trademgt/product-names', {}, setProductOptions);
