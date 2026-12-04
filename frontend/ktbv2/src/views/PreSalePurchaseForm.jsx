@@ -65,6 +65,7 @@ const PreSalePurchaseForm = ({ mode = 'add' }) => {
             approved: true,
             reviewed: true,
             exclude_presalepurchase: true,
+            exclude_cancelled: true,
             current_presalepurchase_id: mode === 'update' ? id : undefined
         }, setTrnOptions);
         fetchData('/trademgt/documents', {}, setDocOptions);
