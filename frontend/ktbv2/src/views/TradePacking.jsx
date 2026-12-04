@@ -115,7 +115,7 @@ const TradePacking = ({ mode = 'add', id = null }) => {
       <div className="space-y-4 w-full">
         <h2 className="text-xl font-semibold mb-4">Existing Packing</h2>
         <ul className="space-y-4">
-          {packings.map(curr => (
+          {[...packings].sort((a, b) => (a.name || "").localeCompare(b.name || "", undefined, { sensitivity: "base", numeric: true })).map(curr => (
             <li key={curr.id} className="border border-gray-300 p-4 rounded flex justify-between items-center">
               <div>
                 <h3 className="text-lg font-medium">{curr.name}</h3>

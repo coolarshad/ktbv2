@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from '../axiosConfig';
@@ -15,6 +15,8 @@ const PaymentFinanceForm = ({ mode = 'add' }) => {
     const navigate = useNavigate();
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Singapore' });
     const [validationErrors, setValidationErrors] = useState({});
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const submittingRef = useRef(false);
 
     const [trnOptions, setTrnOptions] = useState([]);
     const [data, setData] = useState(null);
@@ -281,6 +283,17 @@ const PaymentFinanceForm = ({ mode = 'add' }) => {
     };
 
 
+    // Build a readable message from an API error response
+    const getSubmitErrorMessage = (error, fallback) => {
+        const resData = error?.response?.data;
+        if (resData?.error) return resData.error;
+        if (resData && typeof resData === 'object') {
+            const msgs = Object.entries(resData).map(([key, val]) => `${key}: ${Array.isArray(val) ? val.join(', ') : val}`);
+            if (msgs.length) return msgs.join('\n');
+        }
+        return fallback;
+    };
+
     // Create a debounced submit handler
     const debouncedSubmit = useCallback(
         debounce((formDataToSend, config) => {
@@ -292,6 +305,9 @@ const PaymentFinanceForm = ({ mode = 'add' }) => {
                     })
                     .catch(error => {
                         console.error('There was an error adding the Payment/Finance!', error);
+                        submittingRef.current = false;
+                        setIsSubmitting(false);
+                        alert(getSubmitErrorMessage(error, 'There was an error adding the Payment/Finance!'));
                     });
             } else if (mode === 'update') {
                 axios.put(`/trademgt/payment-finances/${id}/`, formDataToSend, config)
@@ -301,6 +317,9 @@ const PaymentFinanceForm = ({ mode = 'add' }) => {
                     })
                     .catch(error => {
                         console.error('There was an error updating the Payment/Finance!', error);
+                        submittingRef.current = false;
+                        setIsSubmitting(false);
+                        alert(getSubmitErrorMessage(error, 'There was an error updating the Payment/Finance!'));
                     });
             }
         }, 1000, { leading: true, trailing: false }), // 1 second delay, only execute first call
@@ -359,6 +378,9 @@ const PaymentFinanceForm = ({ mode = 'add' }) => {
 
     const handleSubmit = (e) => {
         e.preventDefault();
+
+        // Ignore repeated submits while a request is already in progress
+        if (submittingRef.current) return;
 
         let errors = {};
 
@@ -474,6 +496,14 @@ const PaymentFinanceForm = ({ mode = 'add' }) => {
         const config = {
             headers: { 'Content-Type': 'multipart/form-data' },
         };
+
+        // Lock the form until the request finishes (unlocked again on error)
+        submittingRef.current = true;
+        setIsSubmitting(true);
+
+        // Reset the debounce window so a retry after a failed request is not swallowed
+        // (duplicate submits are already blocked by submittingRef above)
+        debouncedSubmit.cancel();
 
         // Call the debounced submit function instead of direct axios calls
         debouncedSubmit(formDataToSend, config);
@@ -930,6 +960,7 @@ const PaymentFinanceForm = ({ mode = 'add' }) => {
             <div className='grid grid-cols-3 gap-4 mb-4'>
                 <button
                     type="submit"
+                    disabled={isSubmitting}
                     className="bg-blue-500 text-white p-2 rounded col-span-3"
                 >
                     {mode === 'add' ? 'Add P&F' : 'Update P&F'}

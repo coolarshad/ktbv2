@@ -115,7 +115,7 @@ const Units = ({ mode = 'add', unitId = null }) => {
       <div className="space-y-4 w-full">
         <h2 className="text-xl font-semibold mb-4">Existing Units</h2>
         <ul className="space-y-4">
-          {units.map(unit => (
+          {[...units].sort((a, b) => (a.name || "").localeCompare(b.name || "", undefined, { sensitivity: "base", numeric: true })).map(unit => (
             <li key={unit.id} className="border border-gray-300 p-4 rounded flex justify-between items-center">
               <div>
                 <h3 className="text-lg font-medium">{unit.name}</h3>

@@ -2421,6 +2421,17 @@ class PaymentFinanceView(APIView):
             i += 1
 
         with transaction.atomic():
+            # Prevent duplicate PaymentFinance for the same S&P.
+            # Lock the S&P row so concurrent create requests for it are processed one at a time.
+            sp_id = str(data.get('sp') or '').strip()
+            if sp_id.isdigit():
+                SalesPurchase.objects.select_for_update().filter(pk=int(sp_id)).first()
+                if PaymentFinance.objects.filter(sp_id=int(sp_id)).exists():
+                    return Response(
+                        {'error': 'A Payment & Finance entry already exists for this TRN (S&P).'},
+                        status=status.HTTP_400_BAD_REQUEST
+                    )
+
             context = get_serializer_context_cache(request)
             pf_serializer = PaymentFinanceSerializer(data=pf_data, context=context)
             if pf_serializer.is_valid():
