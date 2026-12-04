@@ -395,9 +395,9 @@ function PL() {
                         <td className="py-2 px-4 border-t text-sm border-gray-200">{selectedPL.purchasePF?.sp?.trn?.trader_name}</td>
                       </tr>
                       <tr>
-                        <td className="py-2 px-4 border-t text-sm border-gray-200">Insurrance policy number</td>
+                        <td className="py-2 px-4 border-t text-sm border-gray-200">Insurance policy number</td>
                         <td className="py-2 px-4 border-t text-sm border-gray-200">{selectedPL.salesPF?.sp?.trn?.insurance_policy_number}</td>
-                        <td className="py-2 px-4 border-t text-sm border-gray-200">Insurrance policy number</td>
+                        <td className="py-2 px-4 border-t text-sm border-gray-200">Insurance policy number</td>
                         <td className="py-2 px-4 border-t text-sm border-gray-200">{selectedPL.purchasePF?.sp?.trn?.insurance_policy_number}</td>
                       </tr>
                       <tr>

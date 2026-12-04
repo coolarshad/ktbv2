@@ -275,7 +275,7 @@ function PrePayment() {
                     <td className="py-2 px-4 text-gray-800">{selectedPrePayment.trn?.trader_name || '-'}</td>
                   </tr>
                   <tr className="border-b border-gray-200">
-                    <td className="py-2 px-4 text-gray-600 font-medium capitalize">Insurrance Policy Number</td>
+                    <td className="py-2 px-4 text-gray-600 font-medium capitalize">Insurance Policy Number</td>
                     <td className="py-2 px-4 text-gray-800">{selectedPrePayment.trn.insurance_policy_number}</td>
                   </tr>
                   <tr className="border-b border-gray-200">
