@@ -116,6 +116,9 @@ const FilterComponent = ({
         }
         if (cancelChecked && flag === 1) {
           params.trade_category__icontains = 'cancel';
+        } else if (flag === 1 && (salesChecked || purchaseChecked)) {
+          // Sales / Purchase alone should not include their cancelled trades
+          params.exclude_cancelled = true;
         }
       } else {
         if (tradeTypes.length > 0) {
@@ -188,6 +191,9 @@ const FilterComponent = ({
         }
         if (cancelChecked && flag === 1) {
           queryParams.append('trade_category__icontains', 'cancel');
+        } else if (flag === 1 && (salesChecked || purchaseChecked)) {
+          // Sales / Purchase alone should not include their cancelled trades
+          queryParams.append('exclude_cancelled', 'true');
         }
       } else {
         if (tradeTypes.length > 0) {

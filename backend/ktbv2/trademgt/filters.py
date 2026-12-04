@@ -141,6 +141,14 @@ class TradeFilter(SearchableFilterSet):
     # cancel = django_filters.BooleanFilter(field_name='trade_category', lookup_expr='exact')
     pending = django_filters.BooleanFilter(method='filter_pending')
     pending_sp = django_filters.BooleanFilter(method='filter_pending_sp')
+    # Leave out cancelled trades (Sales Cancel / Purchase Cancel)
+    exclude_cancelled = django_filters.BooleanFilter(method='filter_exclude_cancelled')
+
+    def filter_exclude_cancelled(self, queryset, name, value):
+        if value:
+            return queryset.exclude(trade_category__icontains='cancel')
+        return queryset
+
     insurance_pending = django_filters.BooleanFilter(method='filter_insurance_pending')
 
     def filter_insurance_pending(self, queryset, name, value):

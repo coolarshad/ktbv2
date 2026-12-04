@@ -142,9 +142,7 @@ class TradeView(APIView):
         else:  # If `pk` is not provided, list all trades
             queryset = get_authorized_queryset(request, Trade.objects.all()).prefetch_related('trade_products', 'trade_extra_costs')
 
-            # Cancelled trades (Sales Cancel / Purchase Cancel) act as deleted for later stages
-            if request.query_params.get('exclude_cancelled') == 'true':
-                queryset = queryset.exclude(trade_category__icontains='cancel')
+            # exclude_cancelled=true is handled by TradeFilter (cancelled trades act as deleted for later stages)
             
             exclude_presalepurchase = request.query_params.get('exclude_presalepurchase')
             if exclude_presalepurchase == 'true':
