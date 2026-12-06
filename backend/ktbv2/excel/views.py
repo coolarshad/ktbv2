@@ -1804,6 +1804,34 @@ class ExportInsurancePendingExcelView(APIView):
         return response
 
 
+class ExportCancelledTradesExcelView(APIView):
+    """Excel export of 'Sales Cancel' / 'Purchase Cancel' trades.
+
+    Uses the same columns as the Trade Approved / Approval export
+    (ExportTradeExcelView), one row per product, minus the approval columns.
+    """
+    APPROVAL_COLUMNS = ['approved', 'reviewed', 'approval_date', 'approved_by', 'reviewed_by']
+
+    def get(self, request, *args, **kwargs):
+        from accounts.mixins import get_authorized_queryset
+
+        auth_trades = get_authorized_queryset(request, Trade.objects.all())
+        cancelled_trades = auth_trades.filter(trade_category__icontains='cancel')
+
+        trade_products = TradeProduct.objects.filter(trade__in=cancelled_trades).order_by('-trade__id', 'id')
+        serializer = ExcelTradeProductSerializer(trade_products, many=True)
+        data = ExportTradeExcelView().prepare_excel_data(serializer.data)
+        for row in data:
+            for col in self.APPROVAL_COLUMNS:
+                row.pop(col, None)
+
+        df = pd.DataFrame(data)
+        response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        response['Content-Disposition'] = 'attachment; filename="Cancelled_Trades_Summary.xlsx"'
+        df.to_excel(response, index=False)
+        return response
+
+
 class ExportTradeReportExcelView(APIView):
     def get(self, request, *args, **kwargs):
         trn_id = request.query_params.get('trn')

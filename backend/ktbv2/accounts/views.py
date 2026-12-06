@@ -161,6 +161,9 @@ class DashboardAPIView(APIView):
         )
         insurance_pending_count = auth_trades.filter(insurance_pending_query).count()
 
+        # Cancelled trades ('Sales Cancel' / 'Purchase Cancel' categories)
+        cancelled_trades_count = auth_trades.filter(trade_category__icontains='cancel').count()
+
         # 2. Account Receivables (Sales Trades) - Optimized with single query annotation
         from django.db.models import Value, FloatField
         from django.db.models.functions import Coalesce
@@ -258,6 +261,7 @@ class DashboardAPIView(APIView):
                     'account_receivables': account_receivables,
                     'account_payables': account_payables,
                     'insurance_pending': insurance_pending_count,
+                    'cancelled_trades': cancelled_trades_count,
                 },
                 'recent_trades': list(recent_trades),
                 'recent_presales': list(recent_presales),

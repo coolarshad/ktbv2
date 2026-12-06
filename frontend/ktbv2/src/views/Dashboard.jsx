@@ -12,7 +12,8 @@ import {
   FaMoneyCheckAlt,
   FaClipboardList,
   FaCreditCard,
-  FaDownload
+  FaDownload,
+  FaBan
 } from 'react-icons/fa';
 
 export default function Dashboard() {
@@ -108,7 +109,7 @@ export default function Dashboard() {
           <div className="w-2 h-6 bg-emerald-500 rounded-full mr-3"></div>
           <h3 className="text-lg font-bold text-gray-700">Financial & Compliance Overview</h3>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {/* Account Receivables Card */}
           <div className="bg-gradient-to-br from-green-500 to-emerald-600 text-white p-6 rounded-2xl shadow-md hover:shadow-lg transition-all duration-300 flex flex-col justify-between">
             <div>
@@ -175,6 +176,28 @@ export default function Dashboard() {
                   e.stopPropagation();
                   downloadExcel('/excel/export/insurance-pending/', 'Insurance_Pending_Summary.xlsx');
                 }}
+                className="flex items-center gap-1.5 text-xs font-semibold bg-white/20 hover:bg-white/30 text-white px-3 py-1.5 rounded-lg transition backdrop-blur-sm"
+              >
+                <FaDownload size={12} /> Export Excel
+              </button>
+            </div>
+          </div>
+
+          {/* Cancelled Trades Card */}
+          <div className="bg-gradient-to-br from-slate-500 to-gray-700 text-white p-6 rounded-2xl shadow-md hover:shadow-lg transition-all duration-300 flex flex-col justify-between">
+            <div>
+              <div className="flex justify-between items-start mb-2">
+                <span className="text-slate-100 font-medium text-sm">Cancelled Trades</span>
+                <div className="p-2.5 bg-white/20 rounded-xl backdrop-blur-sm">
+                  <FaBan size={22} className="text-white" />
+                </div>
+              </div>
+              <h3 className="text-3xl font-extrabold tracking-tight mt-1">{financialSummary.cancelled_trades || 0} <span className="text-lg font-medium text-slate-200">Trades</span></h3>
+              <p className="text-xs text-slate-200 mt-1">Trades in Sales Cancel / Purchase Cancel category</p>
+            </div>
+            <div className="mt-4 pt-3 border-t border-slate-400/30 flex justify-end">
+              <button
+                onClick={() => downloadExcel('/excel/export/cancelled-trades/', 'Cancelled_Trades_Summary.xlsx')}
                 className="flex items-center gap-1.5 text-xs font-semibold bg-white/20 hover:bg-white/30 text-white px-3 py-1.5 rounded-lg transition backdrop-blur-sm"
               >
                 <FaDownload size={12} /> Export Excel
