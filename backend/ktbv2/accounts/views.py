@@ -7,6 +7,7 @@ from costmgt.models import FinalProduct, Additive, RawMaterial, ConsumptionFormu
 from notifications.models import Notification
 # Create your views here.
 from rest_framework import generics, status, filters
+from rest_framework.pagination import PageNumberPagination
 from django_filters.rest_framework import DjangoFilterBackend
 from accounts.models import CustomUser, Organization, Permission, ActivityLog
 from .serializers import (
@@ -323,10 +324,16 @@ class AdminPasswordResetAPIView(APIView):
             return Response({"detail": f"Password successfully reset for {target_user.email}."}, status=status.HTTP_200_OK)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+class ActivityLogPagination(PageNumberPagination):
+    page_size = 25
+    page_size_query_param = 'page_size'
+    max_page_size = 100
+
 class ActivityLogListAPIView(generics.ListAPIView):
     queryset = ActivityLog.objects.select_related('actor').all().order_by('-timestamp')
     serializer_class = ActivityLogSerializer
     permission_classes = [IsAuthenticated]
+    pagination_class = ActivityLogPagination
     filter_backends = [DjangoFilterBackend, filters.SearchFilter]
     filterset_fields = ['actor', 'action']
     search_fields = ['resource', 'actor__name', 'actor__email', 'action']

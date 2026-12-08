@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import axios from '../axiosConfig';
+import Pagination from '../components/Pagination';
+
+const PAGE_SIZE = 25;
 
 export default function Logs() {
   const { user } = useAuth();
@@ -10,16 +13,33 @@ export default function Logs() {
   // Filters
   const [actionFilter, setActionFilter] = useState('');
   const [search, setSearch] = useState('');
+  // Debounced copies so we don't hit the API on every keystroke
+  const [debouncedAction, setDebouncedAction] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedAction(actionFilter.trim());
+      setDebouncedSearch(search.trim());
+      setCurrentPage(1);
+    }, 400);
+    return () => clearTimeout(t);
+  }, [actionFilter, search]);
 
   const fetchLogs = async () => {
     setLoading(true);
     try {
-      let url = '/accounts/logs/?';
-      if (actionFilter) url += `action=${actionFilter}&`;
-      if (search) url += `search=${search}&`;
-      
-      const response = await axios.get(url);
-      setLogs(response.data.results || response.data);
+      const params = { page: currentPage, page_size: PAGE_SIZE };
+      if (debouncedAction) params.action = debouncedAction;
+      if (debouncedSearch) params.search = debouncedSearch;
+
+      const response = await axios.get('/accounts/logs/', { params });
+      setLogs(response.data.results || []);
+      setTotalCount(response.data.count || 0);
     } catch (error) {
       console.error("Failed to fetch logs", error);
     } finally {
@@ -29,7 +49,7 @@ export default function Logs() {
 
   useEffect(() => {
     fetchLogs();
-  }, [actionFilter, search]);
+  }, [debouncedAction, debouncedSearch, currentPage]);
 
   const actionColors = {
     CREATE: 'bg-green-100 text-green-800',
@@ -118,6 +138,9 @@ export default function Logs() {
             </tbody>
           </table>
         </div>
+        {totalCount > PAGE_SIZE && (
+          <Pagination itemsPerPage={PAGE_SIZE} totalItems={totalCount} paginate={setCurrentPage} currentPage={currentPage} />
+        )}
       </div>
     </div>
   );

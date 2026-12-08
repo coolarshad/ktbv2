@@ -2,6 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { FaHistory, FaFilter } from 'react-icons/fa';
 import axios from '../axiosConfig';
+import Pagination from '../components/Pagination';
+
+const PAGE_SIZE = 25;
 
 const PAGE_OPTIONS = [
   { name: 'Dashboard', keyword: '/' },
@@ -53,15 +56,17 @@ export default function AuditLog() {
   const [selectedPage, setSelectedPage] = useState('');
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
 
   useEffect(() => {
     fetchLogs();
-  }, [selectedPage]);
+  }, [selectedPage, currentPage]);
 
   const fetchLogs = async () => {
     setLoading(true);
     try {
-      let url = '/accounts/logs/';
+      const params = { page: currentPage, page_size: PAGE_SIZE };
       if (selectedPage) {
         const pageObj = PAGE_OPTIONS.find(p => p.name === selectedPage);
         if (pageObj && pageObj.keyword) {
@@ -69,12 +74,13 @@ export default function AuditLog() {
           if (searchKeyword === '') {
              searchKeyword = 'dashboard';
           }
-          url = `/accounts/logs/?search=${encodeURIComponent(searchKeyword)}`;
+          params.search = searchKeyword;
         }
       }
 
-      const response = await axios.get(url);
-      setLogs(response.data.results || response.data);
+      const response = await axios.get('/accounts/logs/', { params });
+      setLogs(response.data.results || []);
+      setTotalCount(response.data.count || 0);
     } catch (error) {
       console.error("Failed to fetch logs", error);
     } finally {
@@ -108,7 +114,7 @@ export default function AuditLog() {
         <div className="w-full max-w-md relative">
           <select
             value={selectedPage}
-            onChange={(e) => setSelectedPage(e.target.value)}
+            onChange={(e) => { setSelectedPage(e.target.value); setCurrentPage(1); }}
             className="w-full px-4 py-2 bg-gray-50 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500 text-sm text-gray-700 appearance-none"
           >
             <option value="">-- Select a Page --</option>
@@ -152,8 +158,8 @@ export default function AuditLog() {
                   </td>
                 </tr>
               ) : (
-                logs.map((log, index) => (
-                  <tr key={index} className="hover:bg-gray-50">
+                logs.map((log) => (
+                  <tr key={log.id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       {new Date(log.timestamp).toLocaleString()}
                     </td>
@@ -175,6 +181,9 @@ export default function AuditLog() {
             </tbody>
           </table>
         </div>
+        {totalCount > PAGE_SIZE && (
+          <Pagination itemsPerPage={PAGE_SIZE} totalItems={totalCount} paginate={setCurrentPage} currentPage={currentPage} />
+        )}
       </div>
     </div>
   );
