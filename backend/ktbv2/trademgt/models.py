@@ -322,7 +322,7 @@ class PaymentTerm(models.Model):
 
 class PreSalePurchase(models.Model):
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
-    trn=models.ForeignKey("Trade", verbose_name=_("trn"), on_delete=models.CASCADE)
+    trn=models.ForeignKey("Trade", verbose_name=_("trn"), on_delete=models.PROTECT)
     date=models.DateField(_("date"), auto_now=False, auto_now_add=False)
     # trn=models.CharField(_("trn"), max_length=50)
     doc_issuance_date=models.DateField(_("doc_issuance_date"), auto_now=False, auto_now_add=False)
@@ -413,7 +413,7 @@ class DocumentsRequired(models.Model):
 
 class PrePayment(models.Model):
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
-    trn=models.ForeignKey("Trade", verbose_name=_("trn"), on_delete=models.CASCADE)
+    trn=models.ForeignKey("Trade", verbose_name=_("trn"), on_delete=models.PROTECT)
     # adv_due_date=models.CharField(_("adv_due_date"), max_length=50)
     # as_per_pi_advance=models.CharField(_("as_per_pi_advance"), max_length=50)
     lc_number=models.CharField(_("lc_number"), max_length=50)
@@ -497,7 +497,7 @@ class AdvanceTTCopy(models.Model):
 
 class SalesPurchase(models.Model):
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
-    trn=models.ForeignKey("Trade", verbose_name=_("trn"), on_delete=models.CASCADE)
+    trn=models.ForeignKey("Trade", verbose_name=_("trn"), on_delete=models.PROTECT)
     invoice_date=models.DateField(_("invoice_date"), auto_now=False, auto_now_add=False)
     invoice_number=models.CharField(_("invoice_number"), max_length=50)
     invoice_amount=models.FloatField(_("invoice_amount"))
@@ -655,7 +655,7 @@ class COA(models.Model):
 
 class PaymentFinance(models.Model):
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
-    sp=models.ForeignKey("SalesPurchase",related_name='pfs', on_delete=models.CASCADE)
+    sp=models.ForeignKey("SalesPurchase",related_name='pfs', on_delete=models.PROTECT)
     # balance_payment=models.FloatField(_("balance_payment"),null=True)
     balance_payment_received=models.FloatField(_("balance_payment_received"),null=True)
     balance_payment_made=models.FloatField(_("balance_payment_made"),null=True)
@@ -1199,17 +1199,17 @@ class Packing(models.Model):
 
 class PL(models.Model):
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
-    sales_trn=models.ForeignKey("SalesPurchase",related_name='sales_trn', verbose_name=_("sales_trn"), on_delete=models.CASCADE)
-    purchase_trn=models.ForeignKey("SalesPurchase",related_name='purchase_trn', verbose_name=_("purchase_trn"), on_delete=models.CASCADE)
+    sales_trn=models.ForeignKey("SalesPurchase",related_name='sales_trn', verbose_name=_("sales_trn"), on_delete=models.PROTECT)
+    purchase_trn=models.ForeignKey("SalesPurchase",related_name='purchase_trn', verbose_name=_("purchase_trn"), on_delete=models.PROTECT)
     remarks=models.CharField(_("100"), max_length=150)
 
     class Meta:
         verbose_name = _("PL")
         verbose_name_plural = _("PLs")
-        ordering = ['-id'] 
+        ordering = ['-id']
 
     def __str__(self):
-        return self.sales_trn.id
+        return f"PL {self.pk} ({self.sales_trn_id} / {self.purchase_trn_id})"
 
     def get_absolute_url(self):
         return reverse("PL_detail", kwargs={"pk": self.pk})

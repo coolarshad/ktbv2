@@ -61,7 +61,7 @@ function TradeApproval() {
         alert('Trade deleted successfully.');
       } catch (error) {
         console.error('Error deleting trade:', error);
-        alert('Failed to delete trade.');
+        alert(error.response?.data?.error || error.response?.data?.detail || 'Failed to delete trade.');
       }
     }
   };

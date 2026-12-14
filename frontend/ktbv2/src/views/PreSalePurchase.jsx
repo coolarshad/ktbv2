@@ -61,7 +61,7 @@ function PreSalePurchase() {
         alert('Pre Sale/Purchase deleted successfully.');
       } catch (error) {
         console.error('Error deleting Pre Sale/Purchase:', error);
-        alert('Failed to delete Pre Sale/Purchase.');
+        alert(error.response?.data?.error || error.response?.data?.detail || 'Failed to delete Pre Sale/Purchase.');
       }
     }
   };

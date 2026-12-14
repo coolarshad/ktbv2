@@ -64,7 +64,7 @@ function SalesPurchases() {
         alert('Sales/Purchase deleted successfully.');
       } catch (error) {
         console.error('Error deleting Sales/Purchase:', error);
-        alert('Failed to delete Sales/Purchase.');
+        alert(error.response?.data?.error || error.response?.data?.detail || 'Failed to delete Sales/Purchase.');
       }
     }
   };

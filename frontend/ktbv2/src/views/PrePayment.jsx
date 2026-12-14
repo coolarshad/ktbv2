@@ -107,7 +107,7 @@ function PrePayment() {
         alert('Prepayment deleted successfully.');
       } catch (error) {
         console.error('Error deleting Prepayment:', error);
-        alert('Failed to delete Prepayment.');
+        alert(error.response?.data?.error || error.response?.data?.detail || 'Failed to delete Prepayment.');
       }
     }
   };

@@ -73,7 +73,7 @@ function PL() {
         alert('P&L deleted successfully.');
       } catch (error) {
         console.error('Error deleting P&L:', error);
-        alert('Failed to delete P&L.');
+        alert(error.response?.data?.error || error.response?.data?.detail || 'Failed to delete P&L.');
       }
     }
   };

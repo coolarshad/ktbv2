@@ -1336,6 +1336,12 @@ class PreSalePurchaseView(APIView):
                     status=status.HTTP_403_FORBIDDEN
                 )
 
+        if PrePayment.objects.filter(trn=pre_sp.trn).exists():
+            return Response(
+                {'error': 'Cannot delete this Pre-Sale/Purchase record because it has associated Pre-Payment records.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
         with transaction.atomic():
             # Delete related trade products and extra costs
             PreDocument.objects.filter(presalepurchase=pre_sp).delete()
@@ -1729,6 +1735,12 @@ class PrePaymentView(APIView):
                     {'error': 'Only Superuser or Manager2 with delete permission can delete reviewed Pre-Payment records.'},
                     status=status.HTTP_403_FORBIDDEN
                 )
+
+        if SalesPurchase.objects.filter(trn=prepayment.trn).exists():
+            return Response(
+                {'error': 'Cannot delete this Pre-Payment record because it has associated Sales/Purchase records.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
         with transaction.atomic():
             # Delete related trade products and extra costs
@@ -2733,6 +2745,12 @@ class PaymentFinanceView(APIView):
                     {'error': 'Only Superuser or Manager2 with delete permission can delete reviewed Payment/Finance records.'},
                     status=status.HTTP_403_FORBIDDEN
                 )
+
+        if PL.objects.filter(Q(sales_trn=pf.sp) | Q(purchase_trn=pf.sp)).exists():
+            return Response(
+                {'error': 'Cannot delete this Payment/Finance record because its Sales/Purchase is referenced in Profit/Loss records.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
         with transaction.atomic():
             # Delete related trade products and extra costs

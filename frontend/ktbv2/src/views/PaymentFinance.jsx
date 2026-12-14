@@ -65,7 +65,7 @@ function PaymentFinance() {
         alert('Payment/Finance deleted successfully.');
       } catch (error) {
         console.error('Error deleting Payment/Finance:', error);
-        alert('Failed to delete Payment/Finance.');
+        alert(error.response?.data?.error || error.response?.data?.detail || 'Failed to delete Payment/Finance.');
       }
     }
   };
